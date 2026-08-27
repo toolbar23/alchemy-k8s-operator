@@ -1,0 +1,7 @@
+node_modules
+.git
+.jj
+coverage
+dist
+examples/*/dist
+*.log
