@@ -1,6 +1,6 @@
 {
   "name": "alchemy-k8s-operator",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Build Kubernetes operators whose custom resources expand into Alchemy graphs",
   "type": "module",
   "license": "MIT",
