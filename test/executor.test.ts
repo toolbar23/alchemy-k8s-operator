@@ -109,6 +109,10 @@ describe("Alchemy executor", () => {
       expect(live.get("Value")).toBe("desired");
       expect(secrets.size).toBeGreaterThan(0);
 
+      live.set("Value", "drifted-before-observed-event");
+      await executor.apply(resource, { force: true });
+      expect(live.get("Value")).toBe("desired");
+
       await writeFile(
         join(credentialDirectory, "TEST_PROVIDER_TOKEN"),
         "rotated-token",
@@ -117,7 +121,7 @@ describe("Alchemy executor", () => {
       await executor.sync(resource);
       expect(live.get("Value")).toBe("desired");
       expect(seenTokens).toContain("rotated-token");
-      expect(reconciles).toBe(2);
+      expect(reconciles).toBe(3);
 
       await executor.destroy(resource);
       expect(live.has("Value")).toBeFalse();

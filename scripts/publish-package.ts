@@ -57,15 +57,8 @@ console.log(
 );
 execFileSync(
   "npm",
-  [
-    "publish",
-    ".",
-    "--access",
-    "public",
-    "--tag",
-    tag,
-    "--provenance=false",
-    ...(dryRun ? ["--dry-run"] : []),
-  ],
+  dryRun
+    ? ["pack", ".", "--dry-run"]
+    : ["publish", ".", "--access", "public", "--tag", tag],
   { stdio: "inherit" },
 );

@@ -15,7 +15,7 @@ import {
   type OperatorStatus,
 } from "./types.ts";
 
-type RequestMode = "apply" | "sync";
+type RequestMode = "apply" | "repair" | "sync";
 
 export class OperatorController<Spec, Output> {
   private readonly queue = new KeyedWorkQueue();
@@ -44,7 +44,7 @@ export class OperatorController<Spec, Output> {
   async run(signal: AbortSignal): Promise<void> {
     this.observed = new ObservedResourceRegistry(
       this.client,
-      (owner) => this.request(owner, "apply"),
+      (owner) => this.request(owner, "repair"),
       signal,
     );
     const scopes =
@@ -149,13 +149,22 @@ export class OperatorController<Spec, Output> {
       const modes = this.requests.get(key) ?? new Set<RequestMode>(["apply"]);
       this.requests.delete(key);
       try {
-        await this.process(key, modes.has("apply") ? "apply" : "sync");
+        const mode = modes.has("repair")
+          ? "repair"
+          : modes.has("apply")
+            ? "apply"
+            : "sync";
+        await this.process(key, mode);
         this.retries.delete(key);
       } catch (error) {
         const attempt = (this.retries.get(key) ?? 0) + 1;
         this.retries.set(key, attempt);
         this.log("error", "reconciliation failed", error, key);
-        const retryMode = modes.has("apply") ? "apply" : "sync";
+        const retryMode = modes.has("repair")
+          ? "repair"
+          : modes.has("apply")
+            ? "apply"
+            : "sync";
         const timer = setTimeout(
           () => this.request(key, retryMode),
           Math.min(30_000, 1_000 * 2 ** Math.min(attempt - 1, 5)),
@@ -232,14 +241,29 @@ export class OperatorController<Spec, Output> {
         await this.patchProgress(resource, "Syncing", "Checking Alchemy resource drift");
         await this.executor.sync(resource);
       } else {
-        await this.patchProgress(resource, "Reconciling", "Applying Alchemy graph");
-        const output = await this.executor.apply(resource);
+        await this.patchProgress(
+          resource,
+          mode === "repair" ? "Repairing" : "Reconciling",
+          mode === "repair"
+            ? "Reapplying Alchemy graph after observed-resource change"
+            : "Applying Alchemy graph",
+        );
+        const output = await this.executor.apply(resource, {
+          force: mode === "repair",
+        });
         this.observed.replaceOwner(
           key,
           this.definition.observe?.(output) ?? [],
         );
       }
-      await this.patchReady(resource, mode === "sync" ? "Synchronized" : "Applied");
+      await this.patchReady(
+        resource,
+        mode === "sync"
+          ? "Synchronized"
+          : mode === "repair"
+            ? "Repaired"
+            : "Applied",
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await this.patchFailure(

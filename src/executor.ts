@@ -50,8 +50,11 @@ export class AlchemyExecutor<Spec, Output> {
 
   apply(
     resource: KubernetesCustomResource<Spec>,
+    options: { force?: boolean } = {},
   ): Promise<AlchemyInput.Resolve<Output>> {
-    return this.run(resource, "apply") as Promise<AlchemyInput.Resolve<Output>>;
+    return this.run(resource, "apply", options.force) as Promise<
+      AlchemyInput.Resolve<Output>
+    >;
   }
 
   sync(resource: KubernetesCustomResource<Spec>): Promise<void> {
@@ -65,6 +68,7 @@ export class AlchemyExecutor<Spec, Output> {
   private async run(
     resource: KubernetesCustomResource<Spec>,
     action: "apply" | "sync" | "destroy",
+    force = false,
   ): Promise<AlchemyInput.Resolve<Output> | void> {
     let kubernetesCluster: Connection;
     if (process.env.KUBERNETES_SERVICE_HOST) {
@@ -158,6 +162,7 @@ export class AlchemyExecutor<Spec, Output> {
             stack,
             stage: this.options.stage,
             dev: false,
+            force,
           })
         : action === "destroy"
           ? Destroy.destroy({

@@ -77,6 +77,11 @@ describe("operator definition and installation", () => {
       ).value,
     ).toBe("testing.example.com/alchemy");
     expect(
+      (deployment?.spec as any).template.spec.containers[0].env.find(
+        (entry: { name: string }) => entry.name === "NODE_EXTRA_CA_CERTS",
+      ).value,
+    ).toBe("/var/run/secrets/kubernetes.io/serviceaccount/ca.crt");
+    expect(
       (deployment?.spec as any).template.spec.volumes[1].secret,
     ).toEqual({ secretName: "widget-provider", optional: true });
     expect(

@@ -183,10 +183,53 @@ mise exec -- bun run release:check
 mise exec -- bun run generate:example
 ```
 
-GitLab CI runs the same `release:check` gate for merge requests, branches, and
-tags. It type-checks and tests the project, then dry-packs the npm package and
-verifies that only the public TypeScript sources and package documentation are
-included.
+GitHub Actions runs the same `release:check` gate for pull requests, `main`, and
+release tags. It type-checks and tests the project, then dry-packs the npm
+package and verifies that only the public TypeScript sources and package
+documentation are included.
+
+### Local K3s end-to-end test
+
+With Docker running, exercise the current working tree in a disposable K3s
+cluster backed by k3d:
+
+```sh
+mise install
+mise exec -- just e2e-local
+```
+
+The harness provisions the cluster through `alchemy-docker-k3s`, builds and
+imports the root operator image, mounts a trusted TypeScript definition from a
+ConfigMap, and installs it with `installOperator()`. It then verifies CRD and
+RBAC installation, status and finalizers, Kubernetes Secret state, spec
+updates, repair of changed and deleted children, restart recovery, and complete
+CR deletion. The operator install and cluster stacks are destroyed even when a
+check fails. A stable `alchemy-k8s-operator-e2e:cache` image tag is retained so
+subsequent working-tree builds can reuse the production dependency layer.
+
+To validate an already-published public image instead of the working tree, set
+its exact tag or digest. The cluster pulls this image, so no local build/import
+is performed:
+
+```sh
+OPERATOR_E2E_IMAGE=ghcr.io/toolbar23/alchemy-k8s-operator:main \
+  mise exec -- just e2e-local
+```
+
+### Operator container image
+
+[`.github/workflows/operator-image.yml`](.github/workflows/operator-image.yml)
+builds the generic root image for Linux AMD64 and ARM64. Pull requests build it
+without publishing; pushes to the default branch and `v*` tags publish to
+`ghcr.io/<owner>/<repository>` using GitHub's package token. Published images
+include BuildKit provenance and an SBOM. The first package publication may
+need its GHCR visibility changed to public before an unauthenticated K3s cluster
+can pull it.
+
+The image intentionally contains the core runtime but no concrete operator
+definition. Use `configMap` in `installOperator()` to mount reviewed TypeScript,
+as the local E2E does, or derive an image that bakes in the definition and its
+additional dependencies.
 
 ## Releases
 
@@ -198,19 +241,36 @@ mise install
 mise exec -- just release-dry-run
 ```
 
-To release, update `version` in `package.json`, finish that JJ revision, and
-leave a new empty working-copy revision. Log in to npm with an account allowed
-to publish `alchemy-k8s-operator`, then run:
+Actual releases are published by
+[`npm-package.yml`](.github/workflows/npm-package.yml) using npm trusted
+publishing. Configure the `alchemy-k8s-operator` package on npm with this trusted
+publisher before creating the first automated release:
+
+- provider: GitHub Actions;
+- organization or user: `toolbar23`;
+- repository: `alchemy-k8s-operator`;
+- workflow filename: `npm-package.yml`;
+- environment: `npm`;
+- allowed action: `npm publish`.
+
+Create a GitHub environment named `npm`; add required reviewers and a deployment
+tag rule such as `v*` if you want releases to require approval. No npm token is
+stored in GitHub: the workflow receives a short-lived credential through OIDC.
+
+To release, update `version` in `package.json`, merge that revision to `main`,
+and create and push an exactly matching tag. For example, version `0.1.1` must
+be tagged `v0.1.1`:
 
 ```sh
-mise exec -- npm login
-mise exec -- just release
+jj git fetch
+jj tag set v0.1.1 -r main@origin
+jj git push --tag v0.1.1
 ```
 
-The publish task verifies the npm login, performs a frozen install, reruns the
-complete release check, requires a clean JJ working copy, refuses to republish
-an existing version, and finally runs `npm publish` with public access. Stable
-versions use npm's `latest` tag; prerelease versions use `next`. npm may prompt
-for a 2FA code according to the package's access policy. No npm credential is
-stored in this repository or required by GitLab CI because publishing is a
-deliberately local operation.
+The workflow reruns all release checks before publishing; stable versions
+receive npm's `latest` tag and prereleases receive `next`.
+
+The local `just release` command remains available as an authenticated emergency
+fallback. Normal releases should use GitHub because npm binds the publish to the
+specific repository, workflow, and environment and automatically records
+provenance for public packages.

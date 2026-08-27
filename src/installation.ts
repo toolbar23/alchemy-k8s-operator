@@ -169,6 +169,11 @@ export function buildInstallation(
                   { name: "ALCHEMY_STAGE", value: "kubernetes" },
                   { name: "CI", value: "true" },
                   { name: "HOME", value: "/tmp/alchemy" },
+                  {
+                    name: "NODE_EXTRA_CA_CERTS",
+                    value:
+                      "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
+                  },
                   ...(options.watchNamespaces
                     ? [
                         {

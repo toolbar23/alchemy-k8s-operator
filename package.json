@@ -4,6 +4,10 @@
   "description": "Build Kubernetes operators whose custom resources expand into Alchemy graphs",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/toolbar23/alchemy-k8s-operator.git"
+  },
   "packageManager": "bun@1.4.0",
   "files": [
     "bin",
@@ -12,7 +16,8 @@
     "LICENSE"
   ],
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
   },
   "engines": {
     "bun": ">=1.4.0"
@@ -29,6 +34,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "bun test",
+    "e2e:local": "bun e2e/local/run.ts",
     "pack:check": "bun scripts/check-package.ts",
     "release:check": "bun run verify && bun run pack:check",
     "generate:example": "bun src/cli.ts generate --config examples/cloudflare-webapp/operator.config.ts --image ghcr.io/example/cloudflare-webapp-operator@sha256:0000000000000000000000000000000000000000000000000000000000000000 --version 0.1.0 --out examples/cloudflare-webapp/dist",
@@ -44,6 +50,7 @@
   },
   "devDependencies": {
     "@types/bun": "1.4.0",
+    "alchemy-docker-k3s": "0.1.0-alpha.6",
     "typescript": "7.0.2"
   }
 }
