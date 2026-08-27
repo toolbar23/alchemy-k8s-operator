@@ -1,0 +1,22 @@
+[tools]
+bun = "1.4.0"
+just = "1.58.0"
+node = "22.23.1"
+npm = "12.0.2"
+
+[tasks.publish]
+description = "Validate and publish the current package version to npm"
+run = [
+  "npm whoami",
+  "bun install --frozen-lockfile",
+  "bun run release:check",
+  "bun scripts/publish-package.ts",
+]
+
+[tasks."publish:dry-run"]
+description = "Validate and preview the current npm package without publishing"
+run = [
+  "bun install --frozen-lockfile",
+  "bun run release:check",
+  "bun scripts/publish-package.ts --dry-run",
+]

@@ -177,7 +177,40 @@ sample CR.
 ## Development
 
 ```sh
-bun install
-bun run verify
-bun run generate:example
+mise install
+mise exec -- bun install --frozen-lockfile
+mise exec -- bun run release:check
+mise exec -- bun run generate:example
 ```
+
+GitLab CI runs the same `release:check` gate for merge requests, branches, and
+tags. It type-checks and tests the project, then dry-packs the npm package and
+verifies that only the public TypeScript sources and package documentation are
+included.
+
+## Releases
+
+The repository pins Bun, Node.js, npm, and `just` with `mise`. Preview the exact
+npm package and run every release gate locally with:
+
+```sh
+mise install
+mise exec -- just release-dry-run
+```
+
+To release, update `version` in `package.json`, finish that JJ revision, and
+leave a new empty working-copy revision. Log in to npm with an account allowed
+to publish `alchemy-k8s-operator`, then run:
+
+```sh
+mise exec -- npm login
+mise exec -- just release
+```
+
+The publish task verifies the npm login, performs a frozen install, reruns the
+complete release check, requires a clean JJ working copy, refuses to republish
+an existing version, and finally runs `npm publish` with public access. Stable
+versions use npm's `latest` tag; prerelease versions use `next`. npm may prompt
+for a 2FA code according to the package's access policy. No npm credential is
+stored in this repository or required by GitLab CI because publishing is a
+deliberately local operation.
